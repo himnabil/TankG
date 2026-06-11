@@ -1,42 +1,61 @@
-# 2D Game Specification
+# TankG — PvP RTS Game Specification
 
-- Top-down tank battle  
-- Basic geometric graphics  
-- Turrets and AI mobs  
-- Online multiplayer support  
+A player-vs-player real-time strategy game where players command a variety
+of tanks on an **infinite hexagonal grid**.
 
-## Overview
-// ...existing or future content...
+## Vision
+- Top-down RTS with basic geometric graphics.
+- Infinite, procedurally terrained hex battlefield — no map edges.
+- A variety of tank classes with distinct roles.
+- PvP at its core; online multiplayer comes later, an AI commander stands
+  in for the second player until then.
 
-## Single Player First Increment
-We are prioritizing single-player functionality before integrating any online elements.
+## The Grid
+- Pointy-top hexagons, axial coordinates, unbounded in every direction.
+- Terrain is a pure function of hex coordinates (deterministic hash), so
+  the world is never generated or stored:
+  - **Plain** — normal movement.
+  - **Rough** — passable, but movement is slowed.
+  - **Rock** — impassable; pathfinding routes around it.
+- The area around each HQ is always clear.
 
-## Detailed Mechanics
-- Tanks move in all directions; turrets rotate independently.  
-- Basic geometric shapes for obstacles and projectiles.  
-- AI mobs patrol or chase players; turrets engage nearby threats.  
-- Health Management: Each tank has a health pool of 100 HP; collisions with projectiles reduce health by 10 HP, and collisions with obstacles reduce health by 5 HP.  
-- Bullet Management: Basic bullets are unlimited, but reloading takes 1 second. Special ammo might have limited capacity (e.g., 5 rounds) and a longer reload time (e.g., 3 seconds).  
-- Collision: Tanks, AI mobs, and projectiles have hitboxes that trigger health reduction upon impact.  
-- [will not be implemented yet] Online sessions allow multiple players to join or host battles.  
+## Tank Classes
+| Class     | Role                  | HP  | Speed | Range | Damage | Cost |
+|-----------|-----------------------|-----|-------|-------|--------|------|
+| Scout     | cheap, fast harasser  | 55  | fast  | short | low    | 60   |
+| Light     | versatile mainline    | 120 | med   | med   | med    | 120  |
+| Heavy     | slow breakthrough     | 330 | slow  | med   | high   | 260  |
+| Artillery | long-range area siege | 85  | slow  | long  | splash | 220  |
 
-## Game Flow
-- Players join a lobby and choose a tank loadout.
-- Match starts with tanks and AI mobs; each tank aims to survive.  
-- Scoreboard updates as AI mobs and players are eliminated.  
-- On collision with a projectile, the tank’s health decreases.  
-- If health reaches zero, the tank is destroyed and removed from play.  
-- The session ends when only one player remains or time expires.
+## Economy & Production
+- Each commander earns a steady credit income and starts with a small
+  reserve plus an escort force.
+- Tanks are produced at the HQ (hotkeys 1–4) and spawn on the nearest
+  free hex.
 
-## [will not be implemented yet] Offline Spec
-- Single-player or split-screen co-op  
-- AI as the main challenge  
-- Mission-based or wave survival modes  
-- Core loop revolves around AI challenges and basic objectives  
-- Players can select difficulty levels that adjust AI behavior  
-- Progression system rewards upgrades, unlocking new maps or tanks  
+## Controls (RTS)
+- Left mouse: click or drag-box to select your tanks (Shift adds).
+- Right mouse: attack-move to a hex, or attack a specific enemy under
+  the cursor.
+- WASD / arrows / middle-mouse drag: pan camera; mouse wheel: zoom;
+  H: jump to your HQ.
 
-## [will not be implemented yet] Online Spec
-- Hosted servers or peer-to-peer connections  
-- Player-vs-player or team-based matches  
-- Leaderboards, matchmaking, chat features
+## Combat
+- Tanks auto-engage enemies that come within aggro range; attack-moving
+  groups fight whatever they meet on the way.
+- Idle and attack-moving tanks only chase a short distance, so they
+  can't be kited away from their post.
+- Artillery shells deal splash damage in an area.
+
+## Win Condition
+- Each side has an HQ. Destroy the enemy HQ to win.
+
+## Current Opponent: AI Commander
+Until online PvP lands, an AI commander plays the second seat under the
+same rules (same income, costs, and spawn rules). It builds a mixed army,
+attacks in growing waves, and defends its base when threatened.
+
+## [not implemented yet] Online PvP
+- Hosted or peer-to-peer sessions; two human commanders.
+- The game state is already kept strictly separated per team to make a
+  future lockstep/state-sync netcode layer straightforward.

@@ -1,82 +1,64 @@
 package main
 
-import "core:fmt"
 import rl "vendor:raylib"
 
-Tank :: struct {
-    position: rl.Vector2,
-    health: int,
-}
+SCREEN_WIDTH :: 1280
+SCREEN_HEIGHT :: 720
 
-screenWidth :: 800
-screenHeight:: 600
-
-initTank :: proc() -> Tank {
-    return Tank{
-        position = rl.Vector2{screenWidth / 2, screenHeight / 2},
-        health = 100,
-    }
-}
-
-updateTank :: proc(tank: ^Tank) {
-    // Keyboard wasd controls
-    if rl.IsKeyDown(rl.KeyboardKey.W) {
-        tank.position.y -= 2
-    }
-    if rl.IsKeyDown(rl.KeyboardKey.S) {
-        tank.position.y += 2
-    }
-    if rl.IsKeyDown(rl.KeyboardKey.A) {
-        tank.position.x -= 2
-    }
-    if rl.IsKeyDown(rl.KeyboardKey.D) {
-        tank.position.x += 2
-    }
-    
-    // Arrow keys controls
-    if rl.IsKeyDown(rl.KeyboardKey.UP) {
-        tank.position.y -= 2
-    }
-    if rl.IsKeyDown(rl.KeyboardKey.DOWN) {
-        tank.position.y += 2
-    }
-    if rl.IsKeyDown(rl.KeyboardKey.LEFT) {
-        tank.position.x -= 2
-    }
-    if rl.IsKeyDown(rl.KeyboardKey.RIGHT) {
-        tank.position.x += 2
-    }
-
-    // Xbox controller controls
-    if rl.IsGamepadAvailable(0) {
-        tank.position.x += rl.GetGamepadAxisMovement(0, rl.GamepadAxis.LEFT_X) * 2
-        tank.position.y += rl.GetGamepadAxisMovement(0, rl.GamepadAxis.LEFT_Y) * 2
-    }
-    //fmt.println("Tank position: ", tank.position)
-}
-
-drawTank :: proc(tank: Tank) {
-    rl.DrawRectangleV(tank.position, rl.Vector2{50, 50}, rl.GREEN)
-}
+// Build with -define:SMOKE=true to run a fixed number of frames, dump a
+// screenshot, and exit. Used for automated sanity checks.
+SMOKE :: #config(SMOKE, false)
+SMOKE_FRAMES :: #config(SMOKE_FRAMES, 300)
 
 main :: proc() {
-    rl.InitWindow(screenWidth, screenHeight, "Tank Battle")
-    rl.SetTargetFPS(60)
-
-    for i in -10..=10  {
-        fmt.printfln("Gamepad %d available: %t", i, rl.IsGamepadAvailable(i32(i))) 
+    rl.SetConfigFlags({.WINDOW_RESIZABLE, .MSAA_4X_HINT})
+    rl.InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "TankG - Hex RTS")
+    defer rl.CloseWindow()
+    when !SMOKE {
+        rl.SetTargetFPS(60)
     }
 
-    tank := initTank()
+    game: Game
+    game_init(&game)
+    defer game_destroy(&game)
+
+    camera := rl.Camera2D{
+        target = hex_to_world(PLAYER_HQ_HEX),
+        offset = {SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2},
+        zoom   = 1,
+    }
+    in_state: Input
+    when SMOKE {
+        frame := 0
+    }
 
     for !rl.WindowShouldClose() {
-        updateTank(&tank)
+        when SMOKE {
+            frame += 1
+            if frame == SMOKE_FRAMES {
+                rl.TakeScreenshot("smoke.png")
+            }
+            if frame > SMOKE_FRAMES {
+                break
+            }
+        }
+        dt := min(rl.GetFrameTime(), 1.0 / 20.0)
+        when SMOKE {
+            dt = 1.0 / 60.0
+        }
+        camera.offset = {f32(rl.GetScreenWidth()) / 2, f32(rl.GetScreenHeight()) / 2}
+
+        update_input(&game, &in_state, &camera, dt)
+        game_update(&game, dt)
 
         rl.BeginDrawing()
-        rl.ClearBackground(rl.BLACK)
-        drawTank(tank)
+        rl.ClearBackground(BG_COLOR)
+        rl.BeginMode2D(camera)
+        draw_world(&game, camera)
+        rl.EndMode2D()
+        draw_ui(&game, &in_state)
         rl.EndDrawing()
-    }
 
-    rl.CloseWindow()
+        free_all(context.temp_allocator)
+    }
 }
